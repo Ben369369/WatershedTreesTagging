@@ -178,14 +178,112 @@ function drawCorners() {
       color: '#00c4b4', weight: 2,
       fillColor: '#00c4b4', fillOpacity: 0.06, dashArray: '6 4'
     }).addTo(map);
-
     map.fitBounds(quadrantPolygon.getBounds(), { padding: [40, 40] });
-
-    document.getElementById('quad-info').innerHTML =
-      `Quadrant set ✓<br>
-       <strong style="color:#00c4b4">All 4 corners locked in.</strong><br>
-       Go to Tag Tree to start logging.`;
   }
+
+  updateCornerTags();
+  updateQuadInfo();
+}
+
+function updateCornerTags() {
+  const [c0, c1, c2, c3] = corners;
+
+  if (c0 && c1) {
+    const w = distanceMeters(c0, c1).toFixed(1);
+    document.getElementById('ctag-1').textContent = `(${w}m, 0)`;
+    if (c3) {
+      const h = distanceMeters(c0, c3).toFixed(1);
+      document.getElementById('ctag-2').textContent = `(${w}m, ${h}m)`;
+    }
+  }
+  if (c0 && c3) {
+    const h = distanceMeters(c0, c3).toFixed(1);
+    document.getElementById('ctag-3').textContent = `(0, ${h}m)`;
+  }
+}
+
+function updateQuadInfo() {
+  const el = document.getElementById('quad-info');
+  const pinned = corners.filter(Boolean).length;
+  const [c0, c1, c2, c3] = corners;
+
+  if (pinned === 0) { el.innerHTML = ''; return; }
+
+  if (pinned === 1) {
+    el.innerHTML = `<div class="dim-next">Origin set — walk to Corner 2 along the width edge.</div>`;
+    return;
+  }
+
+  const w = distanceMeters(c0, c1);
+
+  if (pinned === 2) {
+    el.innerHTML = `
+      <div class="dim-row">
+        <span class="dim-label">Width (C1→C2)</span>
+        <span class="dim-val">${w.toFixed(2)} m</span>
+      </div>
+      <div class="dim-next">Walk to Corner 3 (diagonal from origin).</div>
+    `;
+    return;
+  }
+
+  const side23 = distanceMeters(c1, c2);
+
+  if (pinned === 3) {
+    el.innerHTML = `
+      <div class="dim-row">
+        <span class="dim-label">Width (C1→C2)</span>
+        <span class="dim-val">${w.toFixed(2)} m</span>
+      </div>
+      <div class="dim-row">
+        <span class="dim-label">Side  (C2→C3)</span>
+        <span class="dim-val">${side23.toFixed(2)} m</span>
+      </div>
+      <div class="dim-next">Walk to Corner 4 to close the quadrant.</div>
+    `;
+    return;
+  }
+
+  // All 4 pinned — full summary
+  const h      = distanceMeters(c0, c3);
+  const side34 = distanceMeters(c2, c3);
+  const side41 = distanceMeters(c3, c0);
+  const area   = (w * h).toFixed(1);
+
+  const widthDiff  = Math.abs(w - side34);
+  const heightDiff = Math.abs(h - side23);
+  const isEven     = widthDiff < 0.5 && heightDiff < 0.5;
+
+  el.innerHTML = `
+    <div class="dim-row">
+      <span class="dim-label">Width  (C1→C2)</span>
+      <span class="dim-val">${w.toFixed(2)} m</span>
+    </div>
+    <div class="dim-row">
+      <span class="dim-label">Side   (C2→C3)</span>
+      <span class="dim-val">${side23.toFixed(2)} m</span>
+    </div>
+    <div class="dim-row">
+      <span class="dim-label">Width  (C3→C4)</span>
+      <span class="dim-val">${side34.toFixed(2)} m</span>
+    </div>
+    <div class="dim-row">
+      <span class="dim-label">Height (C4→C1)</span>
+      <span class="dim-val">${side41.toFixed(2)} m</span>
+    </div>
+    <div class="dim-divider"></div>
+    <div class="dim-row">
+      <span class="dim-label">Area</span>
+      <span class="dim-val">≈ ${area} m²</span>
+    </div>
+    <div class="dim-shape ${isEven ? 'dim-shape-ok' : 'dim-shape-warn'}">
+      ${isEven
+        ? '✓ Quadrant shape is even'
+        : `⚠ Opposite sides differ — width by ${widthDiff.toFixed(1)}m, height by ${heightDiff.toFixed(1)}m`
+      }
+    </div>
+    <div class="dim-next" style="color:#00c4b4">All 4 corners locked. Go to Tag Tree.</div>
+  `;
 }
 
 function resetQuadrant() {
@@ -207,6 +305,9 @@ function resetQuadrant() {
   if (quadrantPolygon) map.removeLayer(quadrantPolygon);
   quadrantPolygon = null;
   document.getElementById('quad-info').innerHTML = '';
+  document.getElementById('ctag-1').textContent = 'width axis →';
+  document.getElementById('ctag-2').textContent = 'diagonal';
+  document.getElementById('ctag-3').textContent = 'height axis ↑';
 }
 
 // ── X/Y coordinate math ──
